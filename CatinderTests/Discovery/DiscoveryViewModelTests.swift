@@ -34,7 +34,7 @@ final class DiscoveryViewModelTests: XCTestCase {
         XCTAssertEqual(service.requestedBreeds.count, count)
     }
 
-    @MainActor func testStartsIdle() {
+    @MainActor func testStartsIdle() async {
         XCTAssertEqual(makeViewModel().state, .idle)
     }
 

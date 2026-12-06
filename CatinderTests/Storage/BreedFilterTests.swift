@@ -17,27 +17,27 @@ final class BreedFilterTests: XCTestCase {
         super.tearDown()
     }
 
-    @MainActor func testBreedIDs() {
+    @MainActor func testBreedIDs() async {
         XCTAssertEqual(BreedFilter.allCases.map(\.breedID), [nil, "tabby", "siamese"])
     }
 
-    @MainActor func testDefaultsToAll() {
+    @MainActor func testDefaultsToAll() async {
         XCTAssertEqual(store.current, .all)
     }
 
-    @MainActor func testPersistsSelection() {
+    @MainActor func testPersistsSelection() async {
         store.current = .siamese
         XCTAssertEqual(BreedFilterStore(defaults: defaults).current, .siamese)
     }
 
-    @MainActor func testResetRestoresAll() {
+    @MainActor func testResetRestoresAll() async {
         store.current = .tabby
         store.reset()
         XCTAssertEqual(store.current, .all)
         XCTAssertEqual(BreedFilterStore(defaults: defaults).current, .all)
     }
 
-    @MainActor func testUnknownValueFallsBackToAll() {
+    @MainActor func testUnknownValueFallsBackToAll() async {
         defaults.set("persian", forKey: "breedFilter.v1")
         XCTAssertEqual(BreedFilterStore(defaults: defaults).current, .all)
     }

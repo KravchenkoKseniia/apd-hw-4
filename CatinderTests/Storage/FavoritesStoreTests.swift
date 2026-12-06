@@ -21,24 +21,24 @@ final class FavoritesStoreTests: XCTestCase {
         super.tearDown()
     }
 
-    @MainActor func testStartsEmpty() {
+    @MainActor func testStartsEmpty() async {
         XCTAssertEqual(store.cats, [])
     }
 
-    @MainActor func testAddIsIdempotent() {
+    @MainActor func testAddIsIdempotent() async {
         store.add(milo)
         store.add(milo)
         XCTAssertEqual(store.cats.map(\.id), ["milo"])
     }
 
-    @MainActor func testKeepsInsertionOrder() {
+    @MainActor func testKeepsInsertionOrder() async {
         store.add(luna)
         store.add(milo)
         store.add(leo)
         XCTAssertEqual(store.cats.map(\.id), ["luna", "milo", "leo"])
     }
 
-    @MainActor func testRemoveThenReaddAppends() {
+    @MainActor func testRemoveThenReaddAppends() async {
         store.add(milo)
         store.add(luna)
         store.remove(id: "milo")
@@ -46,7 +46,7 @@ final class FavoritesStoreTests: XCTestCase {
         XCTAssertEqual(store.cats.map(\.id), ["luna", "milo"])
     }
 
-    @MainActor func testPersistsAcrossInstances() {
+    @MainActor func testPersistsAcrossInstances() async {
         store.add(milo)
         store.add(luna)
         store.remove(id: "luna")
@@ -54,20 +54,20 @@ final class FavoritesStoreTests: XCTestCase {
         XCTAssertEqual(reloaded.cats, [milo])
     }
 
-    @MainActor func testResetClearsPersisted() {
+    @MainActor func testResetClearsPersisted() async {
         store.add(milo)
         store.reset()
         XCTAssertEqual(store.cats, [])
         XCTAssertEqual(FavoritesStore(defaults: defaults).cats, [])
     }
 
-    @MainActor func testContains() {
+    @MainActor func testContains() async {
         store.add(milo)
         XCTAssertTrue(store.contains(id: "milo"))
         XCTAssertFalse(store.contains(id: "luna"))
     }
 
-    @MainActor func testObserverCalledOnChange() {
+    @MainActor func testObserverCalledOnChange() async {
         var calls = 0
         store.observe { calls += 1 }
         store.add(milo)
@@ -80,7 +80,7 @@ final class FavoritesStoreTests: XCTestCase {
         XCTAssertEqual(calls, 3)
     }
 
-    @MainActor func testCorruptDataLoadsEmpty() {
+    @MainActor func testCorruptDataLoadsEmpty() async {
         defaults.set(Data("nope".utf8), forKey: "favorites.v1")
         XCTAssertEqual(FavoritesStore(defaults: defaults).cats, [])
     }

@@ -53,3 +53,13 @@ Agent: Claude Code (model Claude Opus 5.5).
 **Diagnosis (agent):** only the crashing classes were `@MainActor` and overrode XCTest's `setUp() async` / `tearDown() async`. `AppConfigurationTests` and `StarterTests` do neither, and they never crashed. The likely cause is an actor-isolation mismatch between those overrides and the non-isolated XCTest base methods under the Swift 6.2 toolchain. This has not been proven locally: the CI toolchain is not available here.
 
 **Fix:** the three classes now use synchronous, non-isolated `setUp()` / `tearDown()`. `@MainActor` moved to each test method and to `lazy` store properties. Test bodies are unchanged; 57/57 tests pass locally. The next CI run confirms or refutes the diagnosis.
+
+## 2026-12-06 — CI failure, second attempt
+
+**Prompt:** "pushed, check CI".
+
+**Result of the first fix:** CI on `2e48951` failed again. The **same 7 unit tests** crashed with the same address, so the `setUp() async` / `tearDown() async` hypothesis was **wrong**.
+
+**New diagnosis (agent), from both CI logs:** the 7 crashing tests are exactly the synchronous tests that create a `@MainActor` object (`FavoritesStore`, `BreedFilterStore` or `DiscoveryViewModel`) and let it be destroyed inside the test. That's a temporary like `BreedFilterStore(defaults:).current`, a second store instance, or `makeViewModel().state`. Synchronous tests that keep the store alive passed. All 17 `async` view-model tests passed, even though their objects are destroyed inside the test too. The constant freed address points to a static runtime object, which suggests an iOS 26.2 runtime problem with releasing actor-isolated objects outside an async context. The app itself does not destroy these objects, and all UI tests passed on CI.
+
+**Fix:** every `@MainActor` test method in the three classes is now `async`; test bodies are unchanged. 57/57 tests pass locally; only CI can confirm the fix, because the crash never reproduced locally (Xcode 27.2, iOS 26.5).
