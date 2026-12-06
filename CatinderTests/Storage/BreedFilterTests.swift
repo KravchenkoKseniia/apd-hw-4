@@ -1,43 +1,43 @@
 import XCTest
 @testable import Catinder
 
-@MainActor
 final class BreedFilterTests: XCTestCase {
     private var suiteName: String!
     private var defaults: UserDefaults!
-    private var store: BreedFilterStore!
+    @MainActor private lazy var store = BreedFilterStore(defaults: defaults)
 
-    override func setUp() async throws {
+    override func setUp() {
+        super.setUp()
         suiteName = "BreedFilterTests.\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suiteName)
-        store = BreedFilterStore(defaults: defaults)
     }
 
-    override func tearDown() async throws {
+    override func tearDown() {
         defaults.removePersistentDomain(forName: suiteName)
+        super.tearDown()
     }
 
-    func testBreedIDs() {
+    @MainActor func testBreedIDs() {
         XCTAssertEqual(BreedFilter.allCases.map(\.breedID), [nil, "tabby", "siamese"])
     }
 
-    func testDefaultsToAll() {
+    @MainActor func testDefaultsToAll() {
         XCTAssertEqual(store.current, .all)
     }
 
-    func testPersistsSelection() {
+    @MainActor func testPersistsSelection() {
         store.current = .siamese
         XCTAssertEqual(BreedFilterStore(defaults: defaults).current, .siamese)
     }
 
-    func testResetRestoresAll() {
+    @MainActor func testResetRestoresAll() {
         store.current = .tabby
         store.reset()
         XCTAssertEqual(store.current, .all)
         XCTAssertEqual(BreedFilterStore(defaults: defaults).current, .all)
     }
 
-    func testUnknownValueFallsBackToAll() {
+    @MainActor func testUnknownValueFallsBackToAll() {
         defaults.set("persian", forKey: "breedFilter.v1")
         XCTAssertEqual(BreedFilterStore(defaults: defaults).current, .all)
     }

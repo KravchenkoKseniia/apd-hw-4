@@ -1,7 +1,6 @@
 import XCTest
 @testable import Catinder
 
-@MainActor
 final class DiscoveryViewModelTests: XCTestCase {
     private let milo = Cat(id: "milo", breedID: "tabby", breedName: "Tabby", imageName: "cat.fill")
     private let luna = Cat(id: "luna", breedID: "siamese", breedName: "Siamese", imageName: "cat.fill")
@@ -9,38 +8,37 @@ final class DiscoveryViewModelTests: XCTestCase {
 
     private var suiteName: String!
     private var defaults: UserDefaults!
-    private var favorites: FavoritesStore!
-    private var filterStore: BreedFilterStore!
-    private var service: StubCatService!
+    @MainActor private lazy var favorites = FavoritesStore(defaults: defaults)
+    @MainActor private lazy var filterStore = BreedFilterStore(defaults: defaults)
+    @MainActor private lazy var service = StubCatService()
 
-    override func setUp() async throws {
+    override func setUp() {
+        super.setUp()
         suiteName = "DiscoveryViewModelTests.\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suiteName)
-        favorites = FavoritesStore(defaults: defaults)
-        filterStore = BreedFilterStore(defaults: defaults)
-        service = StubCatService()
     }
 
-    override func tearDown() async throws {
+    override func tearDown() {
         defaults.removePersistentDomain(forName: suiteName)
+        super.tearDown()
     }
 
-    private func makeViewModel() -> DiscoveryViewModel {
+    @MainActor private func makeViewModel() -> DiscoveryViewModel {
         DiscoveryViewModel(service: service, favorites: favorites, filterStore: filterStore)
     }
 
-    private func waitForRequests(_ count: Int) async {
+    @MainActor private func waitForRequests(_ count: Int) async {
         for _ in 0..<1_000 where service.requestedBreeds.count < count {
             await Task.yield()
         }
         XCTAssertEqual(service.requestedBreeds.count, count)
     }
 
-    func testStartsIdle() {
+    @MainActor func testStartsIdle() {
         XCTAssertEqual(makeViewModel().state, .idle)
     }
 
-    func testStartLoadsFirstCat() async {
+    @MainActor func testStartLoadsFirstCat() async {
         service.results = [.success(milo)]
         let vm = makeViewModel()
         await vm.start()
@@ -50,7 +48,7 @@ final class DiscoveryViewModelTests: XCTestCase {
         XCTAssertTrue(vm.canFavorite)
     }
 
-    func testStartShowsLoadingFirst() async {
+    @MainActor func testStartShowsLoadingFirst() async {
         service.results = [.success(milo)]
         service.holdsRequests = true
         let vm = makeViewModel()
@@ -66,7 +64,7 @@ final class DiscoveryViewModelTests: XCTestCase {
         XCTAssertEqual(observed, [.loading, .loaded(milo)])
     }
 
-    func testStartOnlyRunsOnce() async {
+    @MainActor func testStartOnlyRunsOnce() async {
         service.results = [.success(milo), .success(luna)]
         let vm = makeViewModel()
         await vm.start()
@@ -75,7 +73,7 @@ final class DiscoveryViewModelTests: XCTestCase {
         XCTAssertEqual(vm.state, .loaded(milo))
     }
 
-    func testFailureThenRetry() async {
+    @MainActor func testFailureThenRetry() async {
         service.results = [.failure(FixtureFailure.unavailable), .success(milo)]
         let vm = makeViewModel()
         await vm.start()
@@ -87,7 +85,7 @@ final class DiscoveryViewModelTests: XCTestCase {
         XCTAssertEqual(service.requestedBreeds.count, 2)
     }
 
-    func testNextReplacesCat() async {
+    @MainActor func testNextReplacesCat() async {
         service.results = [.success(milo), .success(luna)]
         let vm = makeViewModel()
         await vm.start()
@@ -95,7 +93,7 @@ final class DiscoveryViewModelTests: XCTestCase {
         XCTAssertEqual(vm.state, .loaded(luna))
     }
 
-    func testNextFailureLeavesErrorState() async {
+    @MainActor func testNextFailureLeavesErrorState() async {
         service.results = [.success(milo), .failure(FixtureFailure.unavailable)]
         let vm = makeViewModel()
         await vm.start()
@@ -103,7 +101,7 @@ final class DiscoveryViewModelTests: XCTestCase {
         XCTAssertEqual(vm.state, .failed)
     }
 
-    func testRequestsIgnoredWhileLoading() async {
+    @MainActor func testRequestsIgnoredWhileLoading() async {
         service.results = [.success(milo), .success(luna)]
         service.holdsRequests = true
         let vm = makeViewModel()
@@ -117,7 +115,7 @@ final class DiscoveryViewModelTests: XCTestCase {
         XCTAssertEqual(vm.state, .loaded(milo))
     }
 
-    func testSelectDuringLoadingPersistsAndReloadsAfterward() async {
+    @MainActor func testSelectDuringLoadingPersistsAndReloadsAfterward() async {
         service.results = [.success(milo), .success(luna)]
         service.holdsRequests = true
         let vm = makeViewModel()
@@ -143,7 +141,7 @@ final class DiscoveryViewModelTests: XCTestCase {
         XCTAssertEqual(vm.state, .loaded(luna))
     }
 
-    func testSelectPersistsAndUsesFilter() async {
+    @MainActor func testSelectPersistsAndUsesFilter() async {
         service.results = [.success(milo), .success(milo), .success(leo), .failure(FixtureFailure.unavailable), .success(milo)]
         let vm = makeViewModel()
         await vm.start()
@@ -158,7 +156,7 @@ final class DiscoveryViewModelTests: XCTestCase {
         XCTAssertEqual(vm.state, .loaded(milo))
     }
 
-    func testSelectSameFilterRequestsAgain() async {
+    @MainActor func testSelectSameFilterRequestsAgain() async {
         service.results = [.success(milo), .success(luna), .success(leo)]
         let vm = makeViewModel()
         await vm.start()
@@ -168,7 +166,7 @@ final class DiscoveryViewModelTests: XCTestCase {
         XCTAssertEqual(vm.state, .loaded(leo))
     }
 
-    func testStartUsesPersistedFilter() async {
+    @MainActor func testStartUsesPersistedFilter() async {
         filterStore.current = .siamese
         service.results = [.success(luna)]
         let vm = makeViewModel()
@@ -177,7 +175,7 @@ final class DiscoveryViewModelTests: XCTestCase {
         XCTAssertEqual(service.requestedBreeds, ["siamese"])
     }
 
-    func testFavoriteCurrent() async {
+    @MainActor func testFavoriteCurrent() async {
         service.results = [.success(milo)]
         let vm = makeViewModel()
         await vm.start()
@@ -186,7 +184,7 @@ final class DiscoveryViewModelTests: XCTestCase {
         XCTAssertEqual(favorites.cats, [milo])
     }
 
-    func testFavoriteIgnoredWhenFailed() async {
+    @MainActor func testFavoriteIgnoredWhenFailed() async {
         service.results = [.failure(FixtureFailure.unavailable)]
         let vm = makeViewModel()
         await vm.start()
@@ -194,7 +192,7 @@ final class DiscoveryViewModelTests: XCTestCase {
         XCTAssertEqual(favorites.cats, [])
     }
 
-    func testFilterChangeKeepsFavorites() async {
+    @MainActor func testFilterChangeKeepsFavorites() async {
         service.results = [.success(milo), .success(luna)]
         let vm = makeViewModel()
         await vm.start()
@@ -204,7 +202,7 @@ final class DiscoveryViewModelTests: XCTestCase {
         XCTAssertEqual(vm.state, .loaded(luna))
     }
 
-    func testIsCurrentFavoriteFollowsStore() async {
+    @MainActor func testIsCurrentFavoriteFollowsStore() async {
         service.results = [.success(milo), .success(luna)]
         let vm = makeViewModel()
         XCTAssertFalse(vm.isCurrentFavorite, "nothing displayed yet")
@@ -220,7 +218,7 @@ final class DiscoveryViewModelTests: XCTestCase {
         XCTAssertFalse(vm.isCurrentFavorite)
     }
 
-    func testFavoritesChangeNotifiesView() async {
+    @MainActor func testFavoritesChangeNotifiesView() async {
         service.results = [.success(milo)]
         let vm = makeViewModel()
         await vm.start()

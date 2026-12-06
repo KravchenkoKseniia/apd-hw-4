@@ -145,6 +145,7 @@ Next and favorite are **hidden**, not only disabled, while loading: XCUITest rep
 
 ### Unit (`CatinderTests`)
 - `StubCatService` returns a scripted list of results or errors with no delay. A controllable variant waits for a signal, to verify the one-request-at-a-time rule.
+- Test classes keep `setUp()` / `tearDown()` synchronous and non-isolated; `@MainActor` goes on each test method and on `lazy` store properties. A `@MainActor` class that overrides XCTest's `setUp() async` / `tearDown() async` crashed in CI (Xcode 26.3, iOS 26.2) with `malloc: pointer being freed was not allocated`.
 - **DiscoveryViewModel**:
   - `start()` goes `loading` → `loaded(milo)`;
   - a failure gives `failed`, and `retry` gives `loaded`;

@@ -43,3 +43,13 @@ Agent: Claude Code (model Claude Opus 5.5).
 **Final review:** a separate reviewer agent read the whole change against the spec. Its main finding was that breed filter taps were silently dropped while a request was loading. The buttons were disabled then, and a disabled button is still "hittable" for XCUITest, so a grader tap could have been lost. Fixed test-first: a tap now persists the filter and updates `breed.selection` at once, then reloads after the in-flight request (still one request at a time). Added 1 unit test and 2 UI tests, plus a tab-bar query check. I then asked for the comments the agent had added to the code to be removed.
 
 **Verification:** after uninstalling the app and deleting derived data, the `README.md` test command (iPhone 17, iOS 26.5 simulator, Xcode 27.2 locally) passed 54/54 tests. After the review fix and comment removal, the full suite passes 57/57: 36 unit and 21 UI. `Fixtures.swift` is identical to the starter, no `HW4GradingTests` name exists, and the app code contains no network calls.
+
+## 2026-12-06 — CI failure and fix
+
+**Prompts:** "check whether CI passed", then I pasted `Catinder(6378,…) malloc: *** error for object 0x262543f40: pointer being freed was not allocated` from the CI log, then "make the change, I will push to main myself + update the md files".
+
+**What happened:** CI on commit `f597109` (Xcode 26.3, iOS 26.2 simulator) failed. All 21 UI tests passed. The unit-test host app crashed with the `malloc` error above, always at the same address, and only in `BreedFilterTests`, `FavoritesStoreTests` and `DiscoveryViewModelTests`. Locally (Xcode 27.2, iOS 26.5) the error never appeared.
+
+**Diagnosis (agent):** only the crashing classes were `@MainActor` and overrode XCTest's `setUp() async` / `tearDown() async`. `AppConfigurationTests` and `StarterTests` do neither, and they never crashed. The likely cause is an actor-isolation mismatch between those overrides and the non-isolated XCTest base methods under the Swift 6.2 toolchain. This has not been proven locally: the CI toolchain is not available here.
+
+**Fix:** the three classes now use synchronous, non-isolated `setUp()` / `tearDown()`. `@MainActor` moved to each test method and to `lazy` store properties. Test bodies are unchanged; 57/57 tests pass locally. The next CI run confirms or refutes the diagnosis.

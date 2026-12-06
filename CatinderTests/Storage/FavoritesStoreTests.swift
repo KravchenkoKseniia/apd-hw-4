@@ -1,7 +1,6 @@
 import XCTest
 @testable import Catinder
 
-@MainActor
 final class FavoritesStoreTests: XCTestCase {
     private let milo = Cat(id: "milo", breedID: "tabby", breedName: "Tabby", imageName: "cat.fill")
     private let luna = Cat(id: "luna", breedID: "siamese", breedName: "Siamese", imageName: "cat.fill")
@@ -9,36 +8,37 @@ final class FavoritesStoreTests: XCTestCase {
 
     private var suiteName: String!
     private var defaults: UserDefaults!
-    private var store: FavoritesStore!
+    @MainActor private lazy var store = FavoritesStore(defaults: defaults)
 
-    override func setUp() async throws {
+    override func setUp() {
+        super.setUp()
         suiteName = "FavoritesStoreTests.\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suiteName)
-        store = FavoritesStore(defaults: defaults)
     }
 
-    override func tearDown() async throws {
+    override func tearDown() {
         defaults.removePersistentDomain(forName: suiteName)
+        super.tearDown()
     }
 
-    func testStartsEmpty() {
+    @MainActor func testStartsEmpty() {
         XCTAssertEqual(store.cats, [])
     }
 
-    func testAddIsIdempotent() {
+    @MainActor func testAddIsIdempotent() {
         store.add(milo)
         store.add(milo)
         XCTAssertEqual(store.cats.map(\.id), ["milo"])
     }
 
-    func testKeepsInsertionOrder() {
+    @MainActor func testKeepsInsertionOrder() {
         store.add(luna)
         store.add(milo)
         store.add(leo)
         XCTAssertEqual(store.cats.map(\.id), ["luna", "milo", "leo"])
     }
 
-    func testRemoveThenReaddAppends() {
+    @MainActor func testRemoveThenReaddAppends() {
         store.add(milo)
         store.add(luna)
         store.remove(id: "milo")
@@ -46,7 +46,7 @@ final class FavoritesStoreTests: XCTestCase {
         XCTAssertEqual(store.cats.map(\.id), ["luna", "milo"])
     }
 
-    func testPersistsAcrossInstances() {
+    @MainActor func testPersistsAcrossInstances() {
         store.add(milo)
         store.add(luna)
         store.remove(id: "luna")
@@ -54,20 +54,20 @@ final class FavoritesStoreTests: XCTestCase {
         XCTAssertEqual(reloaded.cats, [milo])
     }
 
-    func testResetClearsPersisted() {
+    @MainActor func testResetClearsPersisted() {
         store.add(milo)
         store.reset()
         XCTAssertEqual(store.cats, [])
         XCTAssertEqual(FavoritesStore(defaults: defaults).cats, [])
     }
 
-    func testContains() {
+    @MainActor func testContains() {
         store.add(milo)
         XCTAssertTrue(store.contains(id: "milo"))
         XCTAssertFalse(store.contains(id: "luna"))
     }
 
-    func testObserverCalledOnChange() {
+    @MainActor func testObserverCalledOnChange() {
         var calls = 0
         store.observe { calls += 1 }
         store.add(milo)
@@ -80,7 +80,7 @@ final class FavoritesStoreTests: XCTestCase {
         XCTAssertEqual(calls, 3)
     }
 
-    func testCorruptDataLoadsEmpty() {
+    @MainActor func testCorruptDataLoadsEmpty() {
         defaults.set(Data("nope".utf8), forKey: "favorites.v1")
         XCTAssertEqual(FavoritesStore(defaults: defaults).cats, [])
     }
